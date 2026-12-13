@@ -2,6 +2,8 @@
 
 At temperature 0, does a tool-using assistant always take the same action for the same request, and is that action right? 1,900 runs across five open models, local and hosted. The experiment, code, raw outputs and results are in [`01-action-stability/`](01-action-stability/).
 
+**Interactive results:** [abilash-kumar-24.github.io/temperature-zero-maybe-not](https://abilash-kumar-24.github.io/temperature-zero-maybe-not/) (every run, model by model).
+
 This is post 1 of **What Makes Applied AI Better**: small, reproducible experiments on what happens under the hood of AI systems, and how knowing it leads to better decisions when building with them.
 
 Every experiment comes from building one side project: a small personal voice assistant for a calendar and reminders. The assistant is the test subject. What lives here is what I learned making it work: the mechanism behind each problem, the measurement, and the practice that fixes it.
@@ -37,4 +39,4 @@ Coming after Series 1: compounding errors, evals as a release gate, trajectory e
 
 ## License
 
-MIT
+MIT. Copyright (c) 2026 Abilash Kumar. See [LICENSE](LICENSE).

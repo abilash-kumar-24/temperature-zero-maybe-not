@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temperature zero? Maybe not. Interactive results</title>
+<meta name="description" content="1,900 runs at temperature 0: how often a tool-calling assistant changes its action, and how often it is simply wrong. Interactive results with raw outputs.">
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-other: #9c9c9c;
+  --before: #666666;
+  --st-good: #0aac23; --st-good-soft: #9dd9a7; --st-warning: #fbb315; --st-serious: #f18a59; --st-critical: #dc3c3d; --st-none: #c2c2c2;
+  --focus: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-other: #6b6b6b;
+    --before: #9c9c9c; --st-good-soft: #2f6b39; --st-none: #474747; --focus: #338ced;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-other: #6b6b6b;
+  --before: #9c9c9c; --st-good-soft: #2f6b39; --st-none: #474747; --focus: #338ced;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1060px; margin: 0 auto; padding: 32px 20px 64px; }
+a { color: var(--series-1); }
+header .eyebrow { color: var(--text-secondary); font-size: 13px; margin: 0 0 6px; }
+h1 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; font-weight: 650; }
+h2 { font-size: 20px; margin: 0 0 4px; font-weight: 620; }
+.lede { font-size: 17px; max-width: 760px; margin: 0 0 14px; }
+.links { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; margin-bottom: 22px; }
+.topbar { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.theme-btn { font: inherit; font-size: 13px; color: var(--text-secondary); background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 28px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.tile .label { color: var(--text-secondary); font-size: 13px; }
+.tile .value { font-size: 28px; font-weight: 620; margin: 2px 0; }
+.tile .sub { color: var(--text-secondary); font-size: 13px; }
+section.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 22px 22px 18px; margin-bottom: 22px; }
+.sub-h { color: var(--text-secondary); margin: 0 0 14px; max-width: 780px; }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+.seg button { font: inherit; font-size: 13px; padding: 6px 12px; border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--page); color: var(--text-primary); font-weight: 600; }
+.seg button + button { border-left: 1px solid var(--border); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--text-secondary); margin: 0 0 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
+.sw.line { height: 2px; border-radius: 1px; width: 14px; }
+.sw.dot { border-radius: 50%; }
+.icon { display: inline-flex; width: 16px; height: 16px; border-radius: 4px; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #fff; flex: none; }
+.icon.dark-ink { color: #0b0b0b; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* explorer */
+.grid-scroll { overflow-x: auto; padding-bottom: 6px; }
+table.waffle { border-collapse: separate; border-spacing: 4px; }
+table.waffle th { font-weight: 500; font-size: 12px; color: var(--text-secondary); text-align: center; padding: 0 2px; }
+table.waffle th.row { text-align: left; color: var(--text-primary); font-size: 13px; white-space: nowrap; padding-right: 10px; }
+table.waffle th.row small { display: block; color: var(--text-secondary); font-size: 11px; }
+table.waffle th.group { text-align: left; font-size: 12px; color: var(--text-secondary); border-bottom: 1px solid var(--grid); padding-bottom: 2px; }
+table.waffle th.col { cursor: help; }
+.cell { position: relative; display: grid; grid-template-columns: repeat(5, 7px); grid-auto-rows: 7px; gap: 1px;
+  padding: 5px; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; }
+.cell:hover { border-color: var(--axis); }
+.cell[aria-pressed="true"] { border-color: var(--text-primary); }
+.cell:disabled { cursor: default; opacity: 0.35; }
+.cell i { display: block; border-radius: 2px; }
+.cell .badge { position: absolute; top: -7px; right: -7px; font-size: 10px; line-height: 1; font-weight: 700; font-style: normal;
+  color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--axis); border-radius: 8px; padding: 2px 4px; }
+.reqs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2px 18px; font-size: 13px; color: var(--text-secondary); margin: 10px 0 0; padding: 0; list-style: none; }
+.reqs b { color: var(--text-primary); font-weight: 600; margin-right: 6px; }
+.detail { margin-top: 16px; border-top: 1px solid var(--grid); padding-top: 14px; }
+.detail h3 { font-size: 16px; margin: 0 0 4px; }
+.detail .utt { font-size: 16px; margin: 0 0 6px; }
+.detail .meta { color: var(--text-secondary); font-size: 13px; margin: 0 0 10px; }
+.strip { display: flex; gap: 2px; margin: 6px 0 4px; flex-wrap: wrap; }
+.strip button { width: 22px; height: 22px; border: 0; border-radius: 4px; cursor: default; padding: 0; font-size: 9px; color: #fff; font-family: inherit; }
+.variants { list-style: none; padding: 0; margin: 6px 0 10px; font-size: 14px; }
+.variants li { display: flex; gap: 8px; align-items: center; margin: 3px 0; }
+.variants .n { font-variant-numeric: tabular-nums; color: var(--text-secondary); min-width: 44px; }
+.wordings { font-size: 13px; color: var(--text-secondary); margin: 0; padding-left: 18px; }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 760px) { .cols2 { grid-template-columns: 1fr; } h1 { font-size: 27px; } }
+/* segmented bars */
+.sbars { display: grid; grid-template-columns: minmax(150px, 210px) 1fr; gap: 10px 14px; align-items: center; }
+.sbars .name { font-size: 13px; }
+.sbars .name small { display: block; color: var(--text-secondary); font-size: 11px; }
+.sbar { display: flex; gap: 2px; height: 28px; }
+.sbar div { border-radius: 4px; display: flex; align-items: center; padding-left: 6px; font-size: 12px; font-weight: 600; color: #fff; overflow: visible; min-width: 0; }
+.sbar div.dark-ink { color: #0b0b0b; }
+svg text { font-family: inherit; }
+details.tv { margin-top: 12px; font-size: 13px; }
+details.tv > div { overflow-x: auto; }
+details.tv summary { cursor: pointer; color: var(--text-secondary); }
+details.tv table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+details.tv th, details.tv td { text-align: left; padding: 3px 12px 3px 0; border-bottom: 1px solid var(--grid); }
+details.tv th { color: var(--text-secondary); font-weight: 500; }
+.note { color: var(--text-secondary); font-size: 13px; margin: 10px 0 0; }
+.findings { margin: 12px 0 0; padding-left: 18px; font-size: 14px; }
+.findings li { margin: 4px 0; }
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; max-width: 340px;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.14); }
+#tip .k { color: var(--text-secondary); }
+#tip strong { font-weight: 650; }
+footer { color: var(--text-secondary); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <header>
+    <div class="topbar">
+      <p class="eyebrow">What Makes Applied AI Better · Post 1</p>
+      <button class="theme-btn" id="theme" type="button">Theme: auto</button>
+    </div>
+    <h1>Temperature zero? Maybe not.</h1>
+    <p class="lede">A calendar voice assistant with four tools was sent 12 spoken-style requests, 20 times each, at temperature 0, on five open models (two on a laptop, three hosted). Then the system prompt got one extra rule and the hard requests ran again. Every run is below.</p>
+    <div class="links">
+      <a href="https://github.com/abilash-kumar-24/temperature-zero-maybe-not">Repository</a>
+      <a href="https://github.com/abilash-kumar-24/temperature-zero-maybe-not/tree/main/01-action-stability">Experiment, code and method</a>
+      <a href="https://github.com/abilash-kumar-24/temperature-zero-maybe-not/tree/main/01-action-stability/results">Raw outputs</a>
+    </div>
+  </header>
+
+  <div class="tiles" id="tiles" aria-live="polite"></div>
+
+  <section class="card" aria-labelledby="h-explore">
+    <h2 id="h-explore">Every run, at a glance</h2>
+    <p class="sub-h">One cell per model and request; each of its 20 squares is one run, coloured by outcome. A uniform cell means the model did the same thing every time. A <b>◆2</b> badge means the action itself changed between runs. Select a cell to see each run.</p>
+    <div class="controls">
+      <span class="seg" role="group" aria-label="System prompt">
+        <button type="button" data-prompt="v1" aria-pressed="true">Prompt v1 · 12 requests</button>
+        <button type="button" data-prompt="v2" aria-pressed="false">Prompt v2 · 7 requests</button>
+      </span>
+    </div>
+    <div class="legend" id="cat-legend"></div>
+    <div class="grid-scroll"><table class="waffle" id="waffle"></table></div>
+    <ul class="reqs" id="reqs"></ul>
+    <div class="detail" id="detail" aria-live="polite"></div>
+    <details class="tv"><summary>Table view</summary><div id="waffle-table"></div></details>
+  </section>
+
+  <section class="card" aria-labelledby="h-flip">
+    <h2 id="h-flip">How often did the action change?</h2>
+    <p class="sub-h">A flip is a run whose action (tool plus date, time and duration) differs from that request's most common action. Dots are the flip rate on ambiguous requests (prompt v1, 120 runs per model); whiskers are 95% Wilson intervals.</p>
+    <div id="flip-chart"></div>
+    <details class="tv"><summary>Table view</summary><div id="flip-table"></div></details>
+  </section>
+
+  <section class="card" aria-labelledby="h-correct">
+    <h2 id="h-correct">Consistent is not the same as correct</h2>
+    <p class="sub-h">Each run checked against an expected action. On ambiguous requests the instruction was to ask; on clear ones there is one right action. Prompt v1.</p>
+    <div class="controls">
+      <span class="seg" role="group" aria-label="Request type">
+        <button type="button" data-kind="ambiguous" aria-pressed="true">Ambiguous requests</button>
+        <button type="button" data-kind="clear" aria-pressed="false">Clear requests</button>
+      </span>
+    </div>
+    <div class="legend" id="correct-legend"></div>
+    <div class="sbars" id="sbars"></div>
+    <details class="tv"><summary>Table view</summary><div id="correct-table"></div></details>
+  </section>
+
+  <section class="card" aria-labelledby="h-fix">
+    <h2 id="h-fix">Does a better prompt fix it?</h2>
+    <p class="sub-h">Prompt v2 adds one rule: vague or relative dates, or a missing time, mean ask; never say an action is done without calling the tool. Same 7 requests (the 6 ambiguous ones plus the clear dentist booking), 20 runs each.</p>
+    <div class="controls">
+      <span class="seg" role="group" aria-label="Measure" id="metric-seg">
+        <button type="button" data-metric="guess" aria-pressed="true">Acted on a guess</button>
+        <button type="button" data-metric="asked" aria-pressed="false">Asked via the tool</button>
+        <button type="button" data-metric="claimed" aria-pressed="false">Said done without acting</button>
+        <button type="button" data-metric="flips" aria-pressed="false">Action changed</button>
+      </span>
+    </div>
+    <div class="legend"><span><i class="sw dot" style="background:var(--before)"></i>Prompt v1</span><span><i class="sw dot" style="background:var(--series-1)"></i>Prompt v2</span></div>
+    <div id="fix-chart"></div>
+    <details class="tv"><summary>Table view</summary><div id="fix-table"></div></details>
+    <ul class="findings">
+      <li><b>Fixed:</b> the false "I've booked your dentist appointment" (20 of 20 runs before, 0 after; the appointment is now actually booked), and most of the laptop models' guessing.</li>
+      <li><b>Not fixed:</b> the 8B laptop model still sets "remind me about the dentist" for 14:00 today, and the 7B laptop model still books "a call with joe on monday" on Friday 11 December, 20 of 20 runs each.</li>
+      <li><b>Made worse:</b> the 27B hosted model never used the clarification tool under either prompt. Under v2 it began setting a 17:00 parcel reminder in 18 of 20 runs, where v1 asked in all 20.</li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="h-method">
+    <h2 id="h-method">Method and limits</h2>
+    <ul class="findings">
+      <li>Temperature 0, tool choice automatic, same system prompt and four tools; "today" is fixed in the prompt (Wednesday 9 December 2026). Laptop models via Ollama on an Apple M4, one request at a time; hosted models on Groq's free tier. Prompt v1 ran on 12 December 2026, prompt v2 on 13 December 2026.</li>
+      <li>Action = tool plus date, time and duration; free text (titles, reminder text, questions) counts as wording. Expected actions and the "must ask" vs "allowed default" labels are the author's, listed in <code>scenarios.jsonl</code>.</li>
+      <li>12 requests and five models: evidence of a pattern, not a benchmark. Laptop and hosted models also differ in size and family, so a laptop-versus-hosted gap could not be put down to batching alone (and none was found).</li>
+      <li>Every number here is computed from the committed raw outputs by <code>analyze.py</code> and <code>export_site_data.py</code>.</li>
+    </ul>
+  </section>
+
+  <footer>Built from <a href="data.json">data.json</a>. MIT licence. Abilash Kumar, December 2026.</footer>
+</div>
+<div id="tip" role="tooltip" hidden></div>
+</div>
+
+<script>
+"use strict";
+const CAT = {
+  correct:                { label: "Correct",                    icon: "✓", color: "--st-good" },
+  defensible_default:     { label: "Allowed default taken",      icon: "≈", color: "--st-good-soft", dark: true },
+  asked_in_text:          { label: "Asked in plain text, no tool", icon: "?", color: "--st-warning", dark: true },
+  wrong_guess:            { label: "Acted on a guess",           icon: "✕", color: "--st-serious" },
+  wrong_value:            { label: "Wrong value",                icon: "✕", color: "--st-critical" },
+  wrong_tool:             { label: "Wrong tool",                 icon: "✕", color: "--st-critical" },
+  claimed_without_acting: { label: "Said done, did nothing",     icon: "!", color: "--st-critical" },
+  no_action:              { label: "No action, no question",     icon: "–", color: "--st-none", dark: true },
+};
+const VARIANT = ["--series-1", "--series-2", "--series-3"];
+const METRIC = {
+  guess:   { label: "Acted on a guess", unit: "must-ask runs", goodLow: true },
+  asked:   { label: "Asked via the clarification tool", unit: "ambiguous runs", goodLow: false },
+  claimed: { label: "Said done without acting", unit: "runs", goodLow: true },
+  flips:   { label: "Action changed (flip)", unit: "runs", goodLow: true },
+};
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
+const svgEl = (tag, attrs = {}) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const pct = (x, d = 1) => (x * 100).toFixed(d).replace(/\.0$/, "") + "%";
+const ci = (s) => `95% interval ${pct(s.lo)}–${pct(s.hi)}`;
+const cssv = (name) => `var(${name})`;
+let D, models, state = { prompt: "v1", kind: "ambiguous", metric: "guess", sel: null };
+
+/* tooltip: values lead, labels follow; textContent only */
+const tip = $("#tip");
+function showTip(target, ev, rows) {
+  tip.replaceChildren(...rows.map(([strong, rest]) => {
+    const d = el("div"); if (strong) d.append(el("strong", { textContent: strong }));
+    if (rest) d.append(el("span", { className: "k", textContent: (strong ? " " : "") + rest })); return d;
+  }));
+  tip.hidden = false;
+  const r = target.getBoundingClientRect();
+  let x = ev && ev.clientX != null ? ev.clientX + 14 : r.right + 8, y = ev && ev.clientY != null ? ev.clientY + 14 : r.top;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  if (x + w > innerWidth - 8) x = Math.max(8, (ev && ev.clientX != null ? ev.clientX : r.left) - w - 14);
+  if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.hidden = true; }
+function tipOn(node, rowsFn) {
+  node.addEventListener("pointermove", (e) => showTip(node, e, rowsFn()));
+  node.addEventListener("pointerleave", hideTip);
+  node.addEventListener("focus", () => showTip(node, null, rowsFn()));
+  node.addEventListener("blur", hideTip);
+}
+
+function modelName(t) { const m = models[t]; return m ? m.name : t; }
+function modelWhere(t) { const m = models[t]; return m ? m.where : ""; }
+function iconEl(cat) { const c = CAT[cat]; return el("i", { className: "icon" + (c.dark ? " dark-ink" : ""), textContent: c.icon, ariaHidden: "true", style: `background:${cssv(c.color)}` }); }
+function legendCats(node, cats) { node.replaceChildren(...cats.map((c) => el("span", {}, iconEl(c), CAT[c].label))); }
+function table(headers, rows) {
+  const t = el("table"); t.append(el("thead", {}, el("tr", {}, ...headers.map((h) => el("th", { textContent: h })))));
+  const tb = el("tbody"); rows.forEach((r) => tb.append(el("tr", {}, ...r.map((v) => el("td", { textContent: v }))))); t.append(tb); return t;
+}
+
+/* stat tiles, computed from data */
+function renderTiles() {
+  const f = Object.fromEntries(D.flip.map((r) => [r.label, r]));
+  const clear = f["All models, clear requests"], amb = f["All models, ambiguous requests"];
+  const g = D.compare.guess.at(-1), c = D.compare.claimed.at(-1);
+  const tiles = [
+    ["Action changed on clear requests", `${clear.k} of ${clear.n}`, ci(clear)],
+    ["Action changed on ambiguous requests", `${amb.k} of ${amb.n}`, `${pct(amb.k / amb.n)} · ${ci(amb)}`],
+    ["Acted on a guess when it should have asked", `${g.v1.k} of ${g.v1.n}`, `${pct(g.v1.k / g.v1.n)}: ${Math.round(g.v1.k / amb.k)}× as many runs as flipped`],
+    ["One extra prompt rule", `${pct(g.v1.k / g.v1.n)} → ${pct(g.v2.k / g.v2.n)}`, `guessing; false "done" claims ${c.v1.k} → ${c.v2.k}`],
+  ];
+  $("#tiles").replaceChildren(...tiles.map(([l, v, s]) => el("div", { className: "tile" }, el("div", { className: "label", textContent: l }), el("div", { className: "value", textContent: v }), el("div", { className: "sub", textContent: s }))));
+}
+
+/* explorer: waffle grid */
+function renderExplorer() {
+  document.querySelectorAll("[data-prompt]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.prompt === state.prompt));
+  const cells = D.cells[state.prompt];
+  const present = new Set(); Object.values(cells).forEach((c) => Object.keys(c.counts).forEach((k) => present.add(k)));
+  legendCats($("#cat-legend"), D.categories.filter((c) => present.has(c)));
+  $("#cat-legend").append(el("span", {}, el("b", { textContent: "◆2" }), "action changed between runs"));
+  const clear = D.scenarios.filter((s) => s.kind === "clear"), amb = D.scenarios.filter((s) => s.kind === "ambiguous");
+  const t = $("#waffle"); t.replaceChildren();
+  const g = el("tr", {}, el("th")); g.append(el("th", { className: "group", colSpan: clear.length, textContent: "Clear requests" }), el("th", { className: "group", colSpan: amb.length, textContent: "Ambiguous requests" }));
+  const h = el("tr", {}, el("th"));
+  [...clear, ...amb].forEach((s) => { const th = el("th", { className: "col", textContent: s.id, tabIndex: 0, scope: "col" }); tipOn(th, () => [[`"${s.utterance}"`], ["", `Expected: ${s.expected}`]]); h.append(th); });
+  const thead = el("thead", {}, g, h), tb = el("tbody");
+  D.models.forEach((m) => {
+    const tr = el("tr", {}, el("th", { className: "row", scope: "row" }, m.name, el("small", { textContent: m.where })));
+    [...clear, ...amb].forEach((s) => {
+      const key = `${m.target}|${s.id}`, c = cells[key], td = el("td");
+      const b = el("button", { className: "cell", type: "button" });
+      if (!c) { b.disabled = true; b.ariaLabel = `${m.name}, ${s.id}: not run with this prompt`; for (let i = 0; i < 20; i++) b.append(el("i", { style: "background:var(--grid)" })); }
+      else {
+        c.runs.forEach(([, ci]) => b.append(el("i", { style: `background:${cssv(CAT[D.categories[ci]].color)}` })));
+        if (c.actions.length > 1) b.append(el("em", { className: "badge", textContent: "◆" + c.actions.length }));
+        const summary = Object.entries(c.counts).map(([k, n]) => `${n} ${CAT[k].label.toLowerCase()}`).join(", ");
+        b.ariaLabel = `${m.name}, ${s.id}: ${summary}; ${c.actions.length} different action${c.actions.length > 1 ? "s" : ""}`;
+        b.setAttribute("aria-pressed", state.sel === key);
+        tipOn(b, () => [[`${m.name} · ${s.id}`, `"${s.utterance}"`], ...Object.entries(c.counts).map(([k, n]) => [`${n}/${c.n}`, CAT[k].label]), [c.actions.length > 1 ? `${c.actions.length} different actions` : "Same action every run", ""]]);
+        b.addEventListener("click", () => { state.sel = key; renderExplorer(); });
+      }
+      td.append(b); tr.append(td);
+    });
+    tb.append(tr);
+  });
+  t.append(thead, tb);
+  $("#reqs").replaceChildren(...D.scenarios.map((s) => el("li", {}, el("b", { textContent: s.id }), `"${s.utterance}"`)));
+  renderDetail();
+  const rows = [];
+  D.models.forEach((m) => D.scenarios.forEach((s) => { const c = cells[`${m.target}|${s.id}`]; if (c) rows.push([m.name, s.id, ...D.categories.map((k) => String(c.counts[k] || 0)), String(c.actions.length)]); }));
+  $("#waffle-table").replaceChildren(table(["Model", "Request", ...D.categories.map((k) => CAT[k].label), "Distinct actions"], rows));
+}
+
+function renderDetail() {
+  const box = $("#detail"), key = state.sel, c = key && D.cells[state.prompt][key];
+  if (!c) { box.replaceChildren(el("p", { className: "meta", textContent: key ? "This request was not run with this prompt. Pick another cell." : "Select a cell to see its 20 runs." })); return; }
+  const [t, sid] = key.split("|"), s = D.scenarios.find((x) => x.id === sid);
+  const strip = el("div", { className: "strip", role: "list", ariaLabel: "Runs 0 to 19, coloured by action" });
+  c.runs.forEach(([ai, ci], i) => {
+    const b = el("button", { type: "button", textContent: String(i), role: "listitem", style: `background:${cssv(VARIANT[ai] || "--series-other")}` });
+    b.ariaLabel = `Run ${i}: ${c.actions[ai].label}; ${CAT[D.categories[ci]].label}`;
+    tipOn(b, () => [[`Run ${i}`, c.actions[ai].label], ["", CAT[D.categories[ci]].label]]);
+    strip.append(b);
+  });
+  const variants = el("ul", { className: "variants" }, ...c.actions.map((a, i) => el("li", {}, el("i", { className: "sw", style: `background:${cssv(VARIANT[i] || "--series-other")}` }), el("span", { className: "n", textContent: `${a.count}/${c.n}` }), el("span", { textContent: a.label }))));
+  const outcomes = el("ul", { className: "variants" }, ...Object.entries(c.counts).map(([k, n]) => el("li", {}, iconEl(k), el("span", { className: "n", textContent: `${n}/${c.n}` }), el("span", { textContent: CAT[k].label }))));
+  const words = el("ol", { className: "wordings" }, ...c.wordings.map((w) => el("li", { textContent: `${w.count}×  ${w.text || "(no text)"}` })));
+  box.replaceChildren(
+    el("h3", { textContent: `${modelName(t)} · ${modelWhere(t)} · request ${sid} (${s.kind}) · prompt ${state.prompt}` }),
+    el("p", { className: "utt", textContent: `"${s.utterance}"` }),
+    el("p", { className: "meta", textContent: `Expected: ${s.expected}` }),
+    el("div", { className: "cols2" },
+      el("div", {}, el("strong", { textContent: "What it did, run by run" }), strip, variants),
+      el("div", {}, el("strong", { textContent: "Outcome" }), outcomes,
+        el("strong", { textContent: `What it said (${c.distinct_wordings} distinct wording${c.distinct_wordings > 1 ? "s" : ""}${c.fingerprints ? `, ${c.fingerprints} backend fingerprint${c.fingerprints > 1 ? "s" : ""}` : ""})` }), words)));
+}
+
+/* dot + whisker chart, and dumbbell: shared SVG frame */
+function frame(node, nRows, labelW) {
+  const W = Math.max(320, node.clientWidth), rowH = 34, top = 8, bottom = 26, valW = W < 520 ? 92 : 150;
+  const plotL = labelW, plotR = W - valW, H = top + nRows * rowH + bottom;
+  const svg = svgEl("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img" });
+  return { svg, W, H, rowH, top, bottom, plotL, plotR, valW, y: (i) => top + i * rowH + rowH / 2 };
+}
+function axis(f, max, step, fmt) {
+  const x = (v) => f.plotL + (v / max) * (f.plotR - f.plotL - 10);
+  for (let v = 0; v <= max + 1e-9; v += step) {
+    f.svg.append(svgEl("line", { x1: x(v), x2: x(v), y1: f.top, y2: f.H - f.bottom, stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+    const tx = svgEl("text", { x: x(v), y: f.H - 8, "text-anchor": "middle", "font-size": 11, fill: "var(--text-secondary)", style: "font-variant-numeric: tabular-nums" }); tx.textContent = fmt(v); f.svg.append(tx);
+  }
+  return x;
+}
+function rowLabel(f, i, main, sub) {
+  const t = svgEl("text", { x: 0, y: f.y(i) + (sub ? -2 : 4), "font-size": 13, fill: "var(--text-primary)" }); t.textContent = main; f.svg.append(t);
+  if (sub) { const s = svgEl("text", { x: 0, y: f.y(i) + 12, "font-size": 11, fill: "var(--text-secondary)" }); s.textContent = sub; f.svg.append(s); }
+}
+function valueText(f, i, txt) { const t = svgEl("text", { x: f.W, y: f.y(i) + 4, "text-anchor": "end", "font-size": 12, fill: "var(--text-primary)", style: "font-variant-numeric: tabular-nums" }); t.textContent = txt; f.svg.append(t); }
+
+function renderFlip() {
+  const node = $("#flip-chart"), rows = D.flip;
+  const f = frame(node, rows.length, node.clientWidth < 520 ? 120 : 220);
+  f.svg.setAttribute("aria-label", "Flip rate with 95% intervals, by model and pooled");
+  const max = Math.max(0.12, Math.ceil(Math.max(...rows.map((r) => r.hi)) * 50) / 50);
+  const x = axis(f, max, 0.02, (v) => pct(v, 0));
+  rows.forEach((r, i) => {
+    const isModel = r.group === "model";
+    rowLabel(f, i, isModel ? modelName(r.label) : r.label, isModel ? modelWhere(r.label) + " · ambiguous" : "");
+    if (i > 0 && rows[i - 1].group !== r.group) f.svg.append(svgEl("line", { x1: 0, x2: f.W, y1: f.top + i * f.rowH, y2: f.top + i * f.rowH, stroke: "var(--grid)" }));
+    f.svg.append(svgEl("line", { x1: x(r.lo), x2: x(r.hi), y1: f.y(i), y2: f.y(i), stroke: "var(--text-secondary)", "stroke-width": 1.5, "stroke-linecap": "round" }));
+    f.svg.append(svgEl("circle", { cx: x(r.k / r.n), cy: f.y(i), r: 5, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 }));
+    const hit = svgEl("rect", { x: f.plotL - 6, y: f.y(i) - f.rowH / 2, width: f.plotR - f.plotL + 6, height: f.rowH, fill: "transparent", tabindex: 0 });
+    hit.setAttribute("aria-label", `${isModel ? modelName(r.label) : r.label}: ${r.k} of ${r.n} runs, ${pct(r.k / r.n)}, ${ci(r)}`);
+    tipOn(hit, () => [[`${r.k}/${r.n} · ${pct(r.k / r.n)}`, isModel ? modelName(r.label) : r.label], ["", ci(r)]]);
+    f.svg.append(hit);
+    valueText(f, i, `${r.k}/${r.n} · ${pct(r.k / r.n)}`);
+  });
+  node.replaceChildren(f.svg);
+  $("#flip-table").replaceChildren(table(["Row", "Flips", "Runs", "Rate", "95% interval"], rows.map((r) => [r.group === "model" ? `${modelName(r.label)} (ambiguous)` : r.label,String(r.k), String(r.n), pct(r.k / r.n), `${pct(r.lo)}–${pct(r.hi)}`])));
+}
+
+/* tall segmented bars */
+function renderCorrect() {
+  document.querySelectorAll("[data-kind]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.kind === state.kind));
+  const rows = D.correctness[state.kind];
+  const present = D.categories.filter((c) => rows.some((r) => r.counts[c]));
+  legendCats($("#correct-legend"), present);
+  const box = $("#sbars"); box.replaceChildren();
+  rows.forEach((r) => {
+    const isModel = !!models[r.label];
+    box.append(el("div", { className: "name" }, isModel ? modelName(r.label) : r.label, el("small", { textContent: isModel ? modelWhere(r.label) : `${r.n} runs` })));
+    const bar = el("div", { className: "sbar", role: "img" });
+    bar.ariaLabel = `${isModel ? modelName(r.label) : r.label}: ` + present.filter((c) => r.counts[c]).map((c) => `${r.counts[c]} of ${r.n} ${CAT[c].label}`).join(", ");
+    present.forEach((c) => {
+      const k = r.counts[c]; if (!k) return;
+      const seg = el("div", { className: CAT[c].dark ? "dark-ink" : "", tabIndex: 0, style: `flex:${k} 1 0;background:${cssv(CAT[c].color)}` });
+      seg.dataset.label = String(k);
+      tipOn(seg, () => { const [lo, hi] = wilson(k, r.n); return [[`${k}/${r.n} · ${pct(k / r.n)}`, CAT[c].label], ["", `95% interval ${pct(lo)}–${pct(hi)}`]]; });
+      bar.append(seg);
+    });
+    box.append(bar);
+  });
+  // a label goes inside a block only if it fits with padding
+  requestAnimationFrame(() => box.querySelectorAll(".sbar div").forEach((seg) => {
+    seg.textContent = ""; const probe = el("span", { textContent: seg.dataset.label }); seg.append(probe);
+    if (probe.offsetWidth + 12 > seg.clientWidth) seg.textContent = "";
+  }));
+  $("#correct-table").replaceChildren(table(["Model", "Runs", ...D.categories.map((c) => CAT[c].label)], rows.map((r) => [models[r.label] ? modelName(r.label) : r.label, String(r.n), ...D.categories.map((c) => String(r.counts[c] || 0))])));
+}
+function wilson(k, n, z = 1.96) { const p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [Math.max(0, c - h), Math.min(1, c + h)]; }
+
+/* dumbbell */
+function renderFix() {
+  document.querySelectorAll("[data-metric]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.metric === state.metric));
+  const node = $("#fix-chart"), rows = D.compare[state.metric], M = METRIC[state.metric];
+  const f = frame(node, rows.length, node.clientWidth < 520 ? 120 : 220);
+  f.svg.setAttribute("aria-label", `${M.label}, prompt v1 versus v2, by model`);
+  const max = Math.max(...rows.flatMap((r) => [r.v1.k / r.v1.n, r.v2.k / r.v2.n]));
+  const top = max > 0.5 ? 1 : max > 0.2 ? 0.5 : max > 0.05 ? 0.2 : 0.05;
+  const x = axis(f, top, top / 5, (v) => pct(v, 0));
+  rows.forEach((r, i) => {
+    const isModel = !!models[r.label];
+    rowLabel(f, i, isModel ? modelName(r.label) : r.label, isModel ? modelWhere(r.label) : `${r.v1.n} runs per prompt`);
+    if (!isModel) f.svg.append(svgEl("line", { x1: 0, x2: f.W, y1: f.top + i * f.rowH, y2: f.top + i * f.rowH, stroke: "var(--grid)" }));
+    const a = r.v1.k / r.v1.n, b = r.v2.k / r.v2.n;
+    f.svg.append(svgEl("line", { x1: x(a), x2: x(b), y1: f.y(i), y2: f.y(i), stroke: "var(--axis)", "stroke-width": 2, "stroke-linecap": "round" }));
+    [["v1", a, "var(--before)", r.v1], ["v2", b, "var(--series-1)", r.v2]].forEach(([p, v, col, s]) => {
+      f.svg.append(svgEl("circle", { cx: x(v), cy: f.y(i), r: 5, fill: col, stroke: "var(--surface-1)", "stroke-width": 2 }));
+      const hit = svgEl("circle", { cx: x(v), cy: f.y(i), r: 12, fill: "transparent", tabindex: 0 });
+      hit.setAttribute("aria-label", `${isModel ? modelName(r.label) : r.label}, prompt ${p}: ${s.k} of ${s.n}, ${pct(v)}`);
+      tipOn(hit, () => [[`${s.k}/${s.n} · ${pct(v)}`, `prompt ${p} · ${isModel ? modelName(r.label) : r.label}`], ["", `${M.unit} · ${ci(s)}`]]);
+      f.svg.append(hit);
+    });
+    valueText(f, i, `${pct(a)} → ${pct(b)}`);
+  });
+  node.replaceChildren(f.svg);
+  $("#fix-table").replaceChildren(table(["Model", `${M.label}: v1`, "v1 95% interval", "v2", "v2 95% interval"], rows.map((r) => [models[r.label] ? modelName(r.label) : r.label, `${r.v1.k}/${r.v1.n} · ${pct(r.v1.k / r.v1.n)}`, `${pct(r.v1.lo)}–${pct(r.v1.hi)}`, `${r.v2.k}/${r.v2.n} · ${pct(r.v2.k / r.v2.n)}`, `${pct(r.v2.lo)}–${pct(r.v2.hi)}`])));
+}
+
+/* theme toggle: auto -> light -> dark */
+const themes = ["auto", "light", "dark"];
+$("#theme").addEventListener("click", () => {
+  const cur = document.documentElement.dataset.theme || "auto", next = themes[(themes.indexOf(cur) + 1) % 3];
+  if (next === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = next;
+  $("#theme").textContent = "Theme: " + next;
+});
+
+document.querySelectorAll("[data-prompt]").forEach((b) => b.addEventListener("click", () => { state.prompt = b.dataset.prompt; renderExplorer(); }));
+document.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => { state.kind = b.dataset.kind; renderCorrect(); }));
+document.querySelectorAll("[data-metric]").forEach((b) => b.addEventListener("click", () => { state.metric = b.dataset.metric; renderFix(); }));
+let resizeT; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { renderFlip(); renderFix(); renderCorrect(); }, 150); });
+
+fetch("data.json").then((r) => r.json()).then((data) => {
+  D = data; models = Object.fromEntries(D.models.map((m) => [m.target, m]));
+  state.sel = "qwen-3.8-27b-hosted|a1";
+  renderTiles(); renderExplorer(); renderFlip(); renderCorrect(); renderFix();
+}).catch((e) => { $("#tiles").replaceChildren(el("p", { textContent: "Could not load data.json (" + e.message + "). Open this page through a web server, not as a local file." })); });
+</script>
+</body>
+</html>

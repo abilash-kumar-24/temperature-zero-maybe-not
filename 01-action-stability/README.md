@@ -42,6 +42,7 @@ Three levels, from no setup at all to testing your own agent.
 ```bash
 python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt   # from the repo root
 cd 01-action-stability && python analyze.py && python test_analyze.py
+python export_site_data.py   # rebuilds docs/data.json for the interactive page
 ```
 
 **2. Re-run.** Expect local models to give near-identical results with the same Ollama version, model build (`ollama list` shows the ID) and Apple chip. Expect hosted models to show the same pattern, not identical counts: run-to-run variation on shared servers is what this experiment measures, and providers change hardware and versions over time.
@@ -67,6 +68,8 @@ Per-model settings (requests per minute, `max_tokens`) live in `../models.json`.
 - **A Mac sleeps during long runs,** which pauses them. Run with `caffeinate -i`, keep it plugged in with the lid open.
 
 ## Result
+
+Explore every run interactively: [abilash-kumar-24.github.io/temperature-zero-maybe-not](https://abilash-kumar-24.github.io/temperature-zero-maybe-not/).
 
 Full tables with 95% intervals, and every action variant seen, are in [`results/summary.md`](results/summary.md). Raw outputs are in `results/*.jsonl`.
 
