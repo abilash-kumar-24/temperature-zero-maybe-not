@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+api-keys.txt
+.DS_Store
+.claude-flow/
+.swarm/

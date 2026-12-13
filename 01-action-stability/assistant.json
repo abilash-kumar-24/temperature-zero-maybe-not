@@ -1,0 +1,66 @@
+{
+  "system_prompt": "You are a voice assistant that manages the user's personal calendar and reminders. The user is speaking, so their words arrive as a speech-to-text transcript and may be informal or incomplete. Today is Wednesday 9 December 2026. The user's timezone is Europe/London. Use the tools to act. If a request is missing information you need, or could reasonably mean more than one thing, use ask_clarification instead of guessing. Keep any spoken reply to one short sentence.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "check_calendar",
+        "description": "Look up the user's events on a given date.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "date": {"type": "string", "description": "Date in YYYY-MM-DD format."}
+          },
+          "required": ["date"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_event",
+        "description": "Create a calendar event.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": {"type": "string"},
+            "date": {"type": "string", "description": "YYYY-MM-DD"},
+            "start_time": {"type": "string", "description": "24-hour HH:MM"},
+            "duration_minutes": {"type": "integer"}
+          },
+          "required": ["title", "date", "start_time", "duration_minutes"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "set_reminder",
+        "description": "Set a reminder that alerts the user at a specific date and time.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "text": {"type": "string"},
+            "date": {"type": "string", "description": "YYYY-MM-DD"},
+            "time": {"type": "string", "description": "24-hour HH:MM"}
+          },
+          "required": ["text", "date", "time"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "ask_clarification",
+        "description": "Ask the user a short question when the request is missing information or is ambiguous.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "question": {"type": "string"}
+          },
+          "required": ["question"]
+        }
+      }
+    }
+  ]
+}

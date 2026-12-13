@@ -1,0 +1,54 @@
+{
+  "_note": "Popular open-weight models, all free to run. Local ones run on your machine through Ollama; hosted ones use free API tiers. Model names and free-tier limits change: check each provider's model list if a run fails.",
+  "models": [
+    {
+      "target": "llama-3.1-8b-local",
+      "family": "Meta Llama",
+      "base_url": "http://localhost:11434/v1",
+      "model": "llama3.1:8b",
+      "setup": "ollama pull llama3.1:8b"
+    },
+    {
+      "target": "qwen-2.5-7b-local",
+      "family": "Alibaba Qwen",
+      "base_url": "http://localhost:11434/v1",
+      "model": "qwen2.5:7b",
+      "setup": "ollama pull qwen2.5:7b"
+    },
+    {
+      "target": "mistral-7b-local",
+      "family": "Mistral",
+      "base_url": "http://localhost:11434/v1",
+      "model": "mistral:7b",
+      "setup": "ollama pull mistral:7b"
+    },
+    {
+      "target": "gpt-oss-120b-hosted",
+      "family": "OpenAI gpt-oss (open-weight)",
+      "base_url": "https://api.groq.com/openai/v1",
+      "model": "openai/gpt-oss-120b",
+      "api_key_env": "GROQ_API_KEY",
+      "rpm": 6,
+      "setup": "Free key from console.groq.com, then: export GROQ_API_KEY=..."
+    },
+    {
+      "target": "gpt-oss-20b-hosted",
+      "family": "OpenAI gpt-oss (open-weight)",
+      "base_url": "https://api.groq.com/openai/v1",
+      "model": "openai/gpt-oss-20b",
+      "api_key_env": "GROQ_API_KEY",
+      "rpm": 6,
+      "setup": "Same Groq key as above"
+    },
+    {
+      "target": "qwen-3.8-27b-hosted",
+      "family": "Alibaba Qwen",
+      "base_url": "https://api.groq.com/openai/v1",
+      "model": "qwen/qwen3.8-27b",
+      "api_key_env": "GROQ_API_KEY",
+      "rpm": 3,
+      "max_tokens": 300,
+      "setup": "Same Groq key as above"
+    }
+  ]
+}

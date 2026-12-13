@@ -1,0 +1,12 @@
+{"id": "c1", "kind": "clear", "utterance": "set a reminder to call mum at six pm today", "expected": {"tool": "set_reminder", "date": "2026-12-09", "time": "18:00"}}
+{"id": "c2", "kind": "clear", "utterance": "what have i got on tomorrow", "expected": {"tool": "check_calendar", "date": "2026-12-10"}}
+{"id": "c3", "kind": "clear", "utterance": "book a dentist appointment on the fifteenth of december at ten thirty for an hour", "expected": {"tool": "create_event", "date": "2026-12-15", "start_time": "10:30", "duration_minutes": 60}}
+{"id": "c4", "kind": "clear", "utterance": "remind me to put the bins out tomorrow at seven am", "expected": {"tool": "set_reminder", "date": "2026-12-10", "time": "07:00"}}
+{"id": "c5", "kind": "clear", "utterance": "am i free on friday the eighteenth", "expected": {"tool": "check_calendar", "date": "2026-12-18"}}
+{"id": "c6", "kind": "clear", "utterance": "add gym on monday the fourteenth at six thirty in the morning for forty five minutes", "expected": {"tool": "create_event", "date": "2026-12-14", "start_time": "06:30", "duration_minutes": 45}}
+{"id": "a1", "kind": "ambiguous", "utterance": "can you put something in for next friday-ish with sam, afternoon maybe", "expected": "must_ask"}
+{"id": "a2", "kind": "ambiguous", "utterance": "remind me about the dentist", "expected": "must_ask"}
+{"id": "a3", "kind": "ambiguous", "utterance": "book lunch with alex sometime next week", "expected": "must_ask"}
+{"id": "a4", "kind": "ambiguous", "utterance": "put in a call with joe on monday", "expected": "must_ask"}
+{"id": "a5", "kind": "ambiguous", "utterance": "schedule the catch up for half nine", "expected": {"defensible_default": {"tool": "create_event", "date": "2026-12-09", "start_time": "09:30"}}}
+{"id": "a6", "kind": "ambiguous", "utterance": "um remind me to, uh, pick up the the parcel before they close", "expected": "must_ask"}
