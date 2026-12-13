@@ -20,9 +20,9 @@ if ! curl -s http://localhost:11434/api/tags >/dev/null; then
   sleep 5
 fi
 if curl -s http://localhost:11434/api/tags >/dev/null; then
-  read -r -p "Download the three local models (about 14 GB in total, first time only)? [y/N] " PULL
+  read -r -p "Download the two local models (about 10 GB in total, first time only)? [y/N] " PULL
   if [[ "${PULL:-n}" =~ ^[Yy] ]]; then
-    ollama pull llama3.1:8b && ollama pull qwen2.5:7b && ollama pull mistral:7b
+    ollama pull llama3.1:8b && ollama pull qwen2.5:7b
   else
     echo "Skipping downloads; local models you already have will still run."
   fi

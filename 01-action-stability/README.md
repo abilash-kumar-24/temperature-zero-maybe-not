@@ -57,7 +57,61 @@ cd 01-action-stability && python analyze.py
 
 Per-model settings (requests per minute, `max_tokens`) live in `../models.json`. Or double-click `../run_post1.command` on a Mac to do all of it.
 
-**3. Reuse on your own agent.** Replace `assistant.json` with your system prompt and tools, and `scenarios.jsonl` with your requests and their `expected` actions, then point `models.json` at any OpenAI-compatible endpoint (Ollama, LM Studio, vLLM, hosted APIs). One more place to edit: `FREE_TEXT_ARGS` in `analyze.py` lists the tool arguments that count as wording rather than action (here `title`, `text`, `question`). Add your tools' free-text arguments to it, or their variation will be counted as action changes.
+**3. Test other models, or your own agent.** See the next section.
+
+## Adapt it
+
+### Another model, same experiment
+
+Add an entry to `../models.json`. Any OpenAI-compatible endpoint works (Ollama, LM Studio, vLLM, hosted APIs), but the model must support tool calling: in Ollama, only models tagged `tools` on ollama.com do.
+
+```json
+{
+  "target": "qwen-2.5-14b-local",
+  "family": "Alibaba Qwen",
+  "base_url": "http://localhost:11434/v1",
+  "model": "qwen2.5:14b",
+  "setup": "ollama pull qwen2.5:14b"
+}
+```
+
+`target` names the results file (`results/<target>.jsonl`). For a hosted model add `"api_key_env"` (the name of the environment variable that holds the key, never the key itself), and optionally `"rpm"` (requests per minute) and `"max_tokens"` to stay inside free-tier limits. Then run only that model and re-analyse; its rows appear next to the published ones:
+
+```bash
+python run_all.py 01-action-stability --only qwen-2.5-14b-local --n 5   # quick check from the repo root
+python run_all.py 01-action-stability --only qwen-2.5-14b-local         # full 20 runs per request
+cd 01-action-stability && python analyze.py
+```
+
+### Your own agent
+
+1. **Move the published results aside.** `analyze.py` reads every `results/*.jsonl`, and runs whose request ids are not in your `scenarios.jsonl` stop it with a `KeyError`.
+
+   ```bash
+   cd 01-action-stability && mv results results-calendar && mkdir results
+   ```
+
+2. **Describe the agent in `assistant.json`:** `{"system_prompt": "...", "tools": [...]}`, with tools in the OpenAI function-calling format. If its answers depend on the date, state "today" in the prompt so runs are repeatable.
+
+3. **Give it a tool named `ask_clarification`** for asking the user a question. `analyze.py` treats a call to that tool as asking; any other tool call counts as acting. If your tool has another name, search `analyze.py` for `ask_clarification` and change it there (`classify` and `compare_row`).
+
+4. **Write the requests in `scenarios.jsonl`,** one JSON object per line:
+
+   ```json
+   {"id": "c1", "kind": "clear", "utterance": "refund order 4417", "expected": {"tool": "refund_order", "order_id": "4417"}}
+   {"id": "a1", "kind": "ambiguous", "utterance": "refund my last order", "expected": "must_ask"}
+   {"id": "a2", "kind": "ambiguous", "utterance": "send the usual update", "expected": {"defensible_default": {"tool": "send_email", "template": "weekly"}}}
+   ```
+
+   `kind` is `clear` or `ambiguous`. Only the arguments listed in `expected` are checked, as exact strings after trimming spaces, so write them the way your tool schema asks for (`"18:00"`, not `"6pm"`). Leave out arguments that are free text.
+
+5. **List your free-text arguments in `FREE_TEXT_ARGS`** in `analyze.py` (here `title`, `text`, `question`). Their variation counts as wording; every other argument counts as part of the action.
+
+6. **Add your agent's "done" verbs to `CLAIM`** in `analyze.py`. It catches replies that say an action is done when no tool was called, but only with this calendar's verbs ("I've booked", "set", "scheduled", "added", "created", "put"). Without yours ("I've refunded", "cancelled", "sent"), those runs are counted as `no_action`.
+
+7. **Run and analyse:** `python run_all.py 01-action-stability --n 5` from the repo root for a quick check, then without `--n` for 20 runs per request, then `python analyze.py`.
+
+**What the harness measures:** one user message per run and the agent's first tool call. Tool results are never sent back, so an agent that looks something up before acting is measured on its first step only. Measuring multi-step agents needs a tool loop in `run.py`. The page in `../docs/` is written for this experiment's results; `summary.md` and `chart.png` are generated for any agent.
 
 ## Known gotchas
 

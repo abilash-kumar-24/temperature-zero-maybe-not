@@ -16,13 +16,6 @@
       "setup": "ollama pull qwen2.5:7b"
     },
     {
-      "target": "mistral-7b-local",
-      "family": "Mistral",
-      "base_url": "http://localhost:11434/v1",
-      "model": "mistral:7b",
-      "setup": "ollama pull mistral:7b"
-    },
-    {
       "target": "gpt-oss-120b-hosted",
       "family": "OpenAI gpt-oss (open-weight)",
       "base_url": "https://api.groq.com/openai/v1",
